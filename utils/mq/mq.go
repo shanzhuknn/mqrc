@@ -6,33 +6,37 @@ import (
 	"fmt"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"io/ioutil"
+	"math/rand"
 	"mqrc/utils/log"
 	"strconv"
 	"time"
 )
 
-func NewMqClinet(username, password, addr, port string) (mqClinet mqtt.Client, token mqtt.Token, err error) {
-	clientId := int(time.Now().Unix()) + 99999
-	opts := mqtt.NewClientOptions().AddBroker("mqtt://" + addr + ":" + port).SetClientID(strconv.Itoa(clientId)).
+func NewMqClinet(username, password, addr, port string, done *chan struct{}) (mqClinet mqtt.Client, token mqtt.Token, err error) {
+	clientId := int(time.Now().Unix())
+	opts := mqtt.NewClientOptions().AddBroker("mqtt://" + addr + ":" + port).SetClientID(strconv.Itoa(clientId + rand.Intn(1000))).
 		SetCleanSession(true).
 		//SetProtocolVersion(4).
 		SetAutoReconnect(true).
 		SetConnectRetry(true).
 		SetConnectRetryInterval(2 * time.Second).
-		SetConnectTimeout(5 * time.Second).
+		SetConnectTimeout(60 * time.Second).
 		SetMaxReconnectInterval(10 * time.Second).
 		SetKeepAlive(10 * time.Hour).
 		SetPingTimeout(1 * time.Second).
 		SetUsername(username).
 		SetPassword(password). //SetDefaultPublishHandler(defaultPubHandler).
 		//SetTLSConfig(&tls.Config{}).
-
 		SetReconnectingHandler(func(client mqtt.Client, options *mqtt.ClientOptions) {
 			log.Info("mqtt 重试连接...")
 			time.Sleep(time.Second)
+			//os.Exit(1)
 		}).
 		SetOnConnectHandler(func(client mqtt.Client) {
 			log.Infof("MQ 连接状态： %t", client.IsConnectionOpen())
+			if client.IsConnectionOpen() {
+				*done <- struct{}{}
+			}
 
 		}).
 		SetConnectionLostHandler(func(client mqtt.Client, err error) {

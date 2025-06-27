@@ -8,7 +8,7 @@ import (
 
 func main() {
 
-	println("config:", config.Conf.Customer.Guid+"sub")
+	println("config:", config.Conf.Customer.Guid+"subB")
 
 	service.SInit()
 

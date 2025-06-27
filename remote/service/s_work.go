@@ -18,29 +18,38 @@ func SInit() {
 
 	InitMq()
 
-	Sub()
-
 }
 
 func InitMq() {
 
+	var done chan struct{} = make(chan struct{})
+
 	MqClient, Token, err = mq.NewMqClinet(config.Conf.Mq.User, config.Conf.Mq.PassWord, config.Conf.Mq.Ip,
-		strconv.Itoa(config.Conf.Mq.Port))
+		strconv.Itoa(config.Conf.Mq.Port), &done)
 	if err != nil {
 		log.Errorf("Mq Create Client err:%v", err.Error())
-		time.Sleep(time.Second)
+		topic := config.Conf.Customer.Guid + "subB"
+		MqClient.Unsubscribe(topic)
+		time.Sleep(time.Millisecond * 1000)
 
 	} else {
 		log.Infof("Mq Create Client success")
+
+		go func(*chan struct{}) {
+			for {
+				// 订阅主题
+				topic := config.Conf.Customer.Guid + "subB"
+				TokenSub = MqClient.Subscribe(topic, 1, cmdRunHandler)
+				TokenSub.Wait()
+				<-done
+				MqClient.Unsubscribe(topic)
+				log.Debugf("拿到重订阅机会")
+			}
+
+		}(&done)
+
 	}
 
-}
-
-func Sub() {
-	// 订阅主题
-	topic := config.Conf.Customer.Guid + "sub"
-	Token = MqClient.Subscribe(topic, 1, cmdRunHandler)
-	Token.Wait()
 }
 
 // 文件
@@ -133,18 +142,19 @@ func RunCmd(cmd string) error {
 
 	//创建一个流来读取管道内内容，这里逻辑是通过一行一行的读取的
 	reader := bufio.NewReader(stdout)
+
+	cmdResult = append(cmdResult, "\n")
+
 	//实时循环读取输出流中的一行内容
 	for {
 		line, err2 := reader.ReadString('\n')
 		if err2 != nil || io.EOF == err2 {
 			break
 		}
-
 		cmdResult = append(cmdResult, line)
-
 	}
 
-	//等待执行
+	//等待执行完成
 	err = oscommand.Wait()
 	if err != nil {
 		return err

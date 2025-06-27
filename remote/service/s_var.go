@@ -12,6 +12,7 @@ var (
 	err      error
 	//cmdRun    = make(chan string, 1)
 	//cmdResult = make(chan string, 1)
+	TokenSub mqtt.Token
 
 	cmdResult []string
 
@@ -29,7 +30,7 @@ var (
 			pubResuft("-->结果: err-->" + err.Error())
 			return
 		} else {
-			pubResuft("-->结果: [Ok]\n" + strings.Join(cmdResult, ""))
+			pubResuft("-->结果: [Ok]-------------" + strings.Join(cmdResult, ""))
 		}
 
 		// 发布 执行 结果

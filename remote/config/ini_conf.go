@@ -48,7 +48,7 @@ func InitConfig() {
 
 	//初始化配置文件
 	_, err := toml.DecodeFile("/home/jpkj/conf/conf.toml", &Conf)
-
+	//_, err := toml.DecodeFile("D:\\JuPeng\\06gitlab-code\\acp\\conf\\conf.toml", &Conf)
 	if err != nil {
 		log.Error("配置文件出错，err:", err)
 		panic(err)
