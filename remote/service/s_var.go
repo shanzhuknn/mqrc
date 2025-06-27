@@ -7,33 +7,55 @@ import (
 )
 
 var (
-	MqClient mqtt.Client
-	Token    mqtt.Token
-	err      error
-	//cmdRun    = make(chan string, 1)
-	//cmdResult = make(chan string, 1)
-	TokenSub mqtt.Token
+	err error
 
+	fileByte  = make([]byte, 0)
 	cmdResult []string
+)
 
+var (
+	MqClient mqtt.Client
+	topicSub = []string{
+		0: "byte_start",
+		1: "byte_end",
+		2: "cmd",
+	}
+	HandlderSet = make(map[string]mqtt.MessageHandler)
+)
+
+var (
 	cmdRunHandler mqtt.MessageHandler = func(client mqtt.Client, msg mqtt.Message) {
 
 		r := msg.Payload()
 
 		fmt.Printf("Received message: %+v\n", string(r))
 
-		//cmdRun <- string(r)
-
 		// 调用 执行
 		err := RunCmd(string(r))
 		if err != nil {
 			pubResuft("-->结果: err-->" + err.Error())
-			return
 		} else {
 			pubResuft("-->结果: [Ok]-------------" + strings.Join(cmdResult, ""))
 		}
 
-		// 发布 执行 结果
+	}
 
+	byteHandler mqtt.MessageHandler = func(client mqtt.Client, msg mqtt.Message) {
+
+		r := msg.Payload()
+
+		fmt.Printf("Received message: %v\n", len(r))
+
+		fileByte = append(fileByte, r...)
+
+	}
+
+	FileEndHandler mqtt.MessageHandler = func(client mqtt.Client, msg mqtt.Message) {
+		err := SaveFileToTmp()
+		if err != nil {
+			pubResuft("-->结果: err-->" + err.Error())
+		} else {
+			pubResuft("-->结果: 文件接收成功[ok]")
+		}
 	}
 )

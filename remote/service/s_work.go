@@ -8,6 +8,7 @@ import (
 	"mqrc/remote/config"
 	"mqrc/utils/log"
 	"mqrc/utils/mq"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -15,91 +16,81 @@ import (
 )
 
 func SInit() {
-
+	HandlderSet["byte_start"] = byteHandler
+	HandlderSet["byte_end"] = FileEndHandler
+	HandlderSet["cmd"] = cmdRunHandler
 	InitMq()
-
 }
 
 func InitMq() {
-
 	var done chan struct{} = make(chan struct{})
-
-	MqClient, Token, err = mq.NewMqClinet(config.Conf.Mq.User, config.Conf.Mq.PassWord, config.Conf.Mq.Ip,
+	MqClient, _, err = mq.NewMqClinet(config.Conf.Mq.User, config.Conf.Mq.PassWord, config.Conf.Mq.Ip,
 		strconv.Itoa(config.Conf.Mq.Port), &done)
 	if err != nil {
 		log.Errorf("Mq Create Client err:%v", err.Error())
-		topic := config.Conf.Customer.Guid + "subB"
-		MqClient.Unsubscribe(topic)
-		time.Sleep(time.Millisecond * 1000)
-
 	} else {
 		log.Infof("Mq Create Client success")
-
 		go func(*chan struct{}) {
 			for {
 				// 订阅主题
-				topic := config.Conf.Customer.Guid + "subB"
-				TokenSub = MqClient.Subscribe(topic, 1, cmdRunHandler)
-				TokenSub.Wait()
+				SubScribeRetry()
 				<-done
-				MqClient.Unsubscribe(topic)
-				log.Debugf("拿到重订阅机会")
+				Unsubscribe()
 			}
 
 		}(&done)
-
 	}
+}
+
+func Unsubscribe() {
+	for _, v := range topicSub {
+		MqClient.Unsubscribe(config.Conf.Customer.Guid + v)
+		time.Sleep(time.Millisecond * 200)
+	}
+}
+
+func SubScribeRetry() {
+	// 订阅主题
+	for _, v := range topicSub {
+		for i := 0; i < 5; i++ {
+			time.Sleep(time.Millisecond * 200)
+			// 重新订阅
+			TokenCmd := MqClient.Subscribe(config.Conf.Customer.Guid+v, 1, HandlderSet[v])
+			if TokenCmd.Wait() {
+				break
+			}
+			log.Debugf("-----| "+v+"-->订阅 失败 第%d次；\r\n", i)
+			time.Sleep(time.Millisecond * 1000)
+		}
+	}
+}
+
+func SaveFileToTmp() error {
+	// 创建新文件
+	filePath := "/tmp/curr.data"
+	file, err := os.Create(filePath)
+	if err != nil {
+		log.Errorf("创建文件失败: %v\n", err)
+
+		return err
+	}
+	defer file.Close()
+
+	// 写入字节流
+	bytesWritten, err := file.Write(fileByte)
+	if err != nil {
+		log.Errorf("写入文件失败: %v\n", err)
+		return err
+	} else {
+		log.Errorf("成功写入 %d 字节到文件 %s\n", bytesWritten, filePath)
+	}
+
+	fileByte = make([]byte, 0)
+	return nil
 
 }
 
-// 文件
-
-// 命令
-
-//func RunCmd0() {
-//	for cmd := range cmdRun {
-//
-//		strcmd := strings.Split(cmd, ",")
-//		if len(strcmd) == 0 {
-//			// pub
-//			continue
-//		}
-//
-//		oscommand := exec.Command(strcmd[0], strcmd...)
-//		fmt.Println(oscommand.String())
-//		stdout, err := oscommand.StdoutPipe()
-//		if err != nil {
-//			cmdResult <- err.Error()
-//			return
-//		}
-//		//转化命令
-//		err = oscommand.Start()
-//		if err != nil {
-//			cmdResult <- err.Error()
-//			return
-//		}
-//
-//		//创建一个流来读取管道内内容，这里逻辑是通过一行一行的读取的
-//		reader := bufio.NewReader(stdout)
-//		//实时循环读取输出流中的一行内容
-//		for {
-//			line, err2 := reader.ReadString('\n')
-//			if err2 != nil || io.EOF == err2 {
-//				break
-//			}
-//
-//			cmdResult <- line
-//		}
-//
-//		//等待执行
-//		err = oscommand.Wait()
-//		if err != nil {
-//			cmdResult <- err.Error()
-//		}
-//
-//	}
-//
-//}
+//----------------------run----------------------------------------------------------
 
 func pubResuft(r string) {
 	if vToken := MqClient.Publish(config.Conf.Customer.Guid+"cmdResult", 0, false, "---------------->Back->msg:"+r); vToken.Wait() && vToken.Error() != nil {
