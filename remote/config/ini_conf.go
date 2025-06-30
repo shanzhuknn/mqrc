@@ -44,7 +44,7 @@ func initLog() {
 
 func InitConfig() {
 
-	log.Info("------Controlled Start----------")
+	log.Debug("---remote--0630 is run...")
 
 	//初始化配置文件
 	_, err := toml.DecodeFile("/home/jpkj/conf/conf.toml", &Conf)

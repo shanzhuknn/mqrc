@@ -30,10 +30,12 @@ func InitMq() {
 		log.Errorf("Mq Create Client err:%v", err.Error())
 	} else {
 		log.Infof("Mq Create Client success")
+		<-done
 		go func(*chan struct{}) {
 			for {
 				// 订阅主题
 				SubScribeRetry()
+				log.Debugf("初次订阅完成。")
 				<-done
 				Unsubscribe()
 			}
@@ -46,6 +48,7 @@ func Unsubscribe() {
 	for _, v := range topicSub {
 		MqClient.Unsubscribe(config.Conf.Customer.Guid + v)
 		time.Sleep(time.Millisecond * 200)
+		log.Debugf("-----| " + v + "-->已解订\r\n")
 	}
 }
 
@@ -53,15 +56,16 @@ func SubScribeRetry() {
 	// 订阅主题
 	for _, v := range topicSub {
 		for i := 0; i < 5; i++ {
-			time.Sleep(time.Millisecond * 200)
 			// 重新订阅
 			TokenCmd := MqClient.Subscribe(config.Conf.Customer.Guid+v, 1, HandlderSet[v])
 			if TokenCmd.Wait() {
+				log.Debugf("-----| " + v + "-->订阅 成功。\r\n")
 				break
 			}
 			log.Debugf("-----| "+v+"-->订阅 失败 第%d次；\r\n", i)
 			time.Sleep(time.Millisecond * 1000)
 		}
+		//time.Sleep(time.Millisecond * 500)
 	}
 }
 
@@ -93,6 +97,7 @@ func SaveFileToTmp() error {
 //----------------------run----------------------------------------------------------
 
 func pubResuft(r string) {
+	log.Debugf("pub:%s", config.Conf.Customer.Guid+"cmdResult")
 	if vToken := MqClient.Publish(config.Conf.Customer.Guid+"cmdResult", 0, false, "---------------->Back->msg:"+r); vToken.Wait() && vToken.Error() != nil {
 		log.Error("发布消息失败")
 		return

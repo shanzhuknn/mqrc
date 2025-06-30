@@ -16,6 +16,8 @@ const (
 var (
 	client   MQTT.Client
 	deviceId string
+	tokenR   MQTT.Token
+	topicR   = "" //"/product/JPGI10/device/8232CB" + deviceId + "/cmdResult"
 
 	addr     string
 	filePath string
@@ -39,6 +41,7 @@ func main() {
 	}
 
 	println(deviceId, addr, filePath)
+	topicR = "/product/JPGI10/device/8232CB" + deviceId + "/cmdResult"
 
 	// 打开要发送的文件
 	file, err := os.Open(filePath)
@@ -80,6 +83,7 @@ func main() {
 		fmt.Printf("连接MQTT代理失败: %v", token.Error())
 	}
 	defer client.Disconnect(250)
+
 	done := make(chan struct{})
 
 	// 获取文件信息
@@ -95,14 +99,15 @@ func main() {
 
 	go func() {
 		// 订阅主题
-		topicR := "/product/JPGI10/device/8232CB" + deviceId + "/cmdResult"
-		tokenR := client.Subscribe(topicR, 1, func(client MQTT.Client, msg MQTT.Message) {
+		tokenR = client.Subscribe(topicR, 1, func(client MQTT.Client, msg MQTT.Message) {
 			fmt.Printf("收到对方消息:%+v", string(msg.Payload()))
 			done <- struct{}{}
 		})
 		tokenR.Wait()
 
 	}()
+
+	time.Sleep(time.Second)
 
 	// 分块读取文件并发布
 	buffer := make([]byte, chunkSize)
@@ -137,8 +142,9 @@ func main() {
 		fmt.Printf("发送结束标记失败: %v", token.Error())
 	}
 
-	fmt.Printf("\n文件 %s 发送完成，共 %d 字节\n", fileInfo.Name(), totalSent)
+	fmt.Printf("\n文件 %s 发送完成，共 %d k字节\n", fileInfo.Name(), totalSent/1024)
 
 	<-done
+	client.Unsubscribe(topicR)
 
 }
