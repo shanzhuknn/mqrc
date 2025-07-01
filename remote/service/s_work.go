@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -19,6 +18,7 @@ func SInit() {
 	HandlderSet["byte_start"] = byteHandler
 	HandlderSet["byte_end"] = FileEndHandler
 	HandlderSet["cmd"] = cmdRunHandler
+	HandlderSet["log"] = LoginHandler
 	InitMq()
 }
 
@@ -117,12 +117,12 @@ func RunCmd(cmd string) error {
 	currCmd = append(currCmd, "/bin/bash")
 	currCmd = append(currCmd, "-c")
 
-	strcmd := strings.Split(cmd, ",")
-	if len(strcmd) == 0 {
+	//strcmd := strings.Split(cmd, ",")
+	if len(cmd) == 0 {
 		return errors.New("cmd is empty")
 	}
 
-	runCmd := append(currCmd, strcmd...)
+	runCmd := append(currCmd, cmd)
 
 	oscommand := exec.Command(runCmd[0], runCmd[1:]...)
 	fmt.Println(oscommand.String())

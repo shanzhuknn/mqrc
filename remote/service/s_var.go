@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"strconv"
 	"strings"
 )
 
@@ -11,6 +12,8 @@ var (
 
 	fileByte  = make([]byte, 0)
 	cmdResult []string
+
+	logBytes string
 )
 
 var (
@@ -19,6 +22,7 @@ var (
 		0: "byte_start",
 		1: "byte_end",
 		2: "cmd",
+		3: "log",
 	}
 	HandlderSet = make(map[string]mqtt.MessageHandler)
 )
@@ -57,5 +61,32 @@ var (
 		} else {
 			pubResuft("-->结果: 文件接收成功[ok]")
 		}
+	}
+
+	LoginHandler mqtt.MessageHandler = func(client mqtt.Client, msg mqtt.Message) {
+		r := msg.Payload()
+		fmt.Printf("Received message: %v\n", string(r))
+
+		line := 30
+
+		v := strings.Split(string(r), " ")
+
+		if len(v) == 2 {
+			num, err := strconv.Atoi(strings.TrimSpace(v[1]))
+			if err == nil {
+				line = num
+			}
+		}
+
+		logBytes, err = Tail(v[0], line)
+
+		//fmt.Printf("--->Line %d: %s\n", line, logBytes)
+
+		if err != nil {
+			pubResuft("-->结果: err-->" + err.Error())
+		} else {
+			pubResuft("-->结果: [ok]\r\n" + logBytes)
+		}
+
 	}
 )
