@@ -36,7 +36,7 @@ func main() {
 
 	if os.Args[2] == "00" { //本地
 		addr = "192.168.8.88"
-	} else if os.Args[3] == "01" {
+	} else if os.Args[2] == "01" {
 		addr = "mqtt.jupengtech.com"
 	}
 
