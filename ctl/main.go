@@ -10,14 +10,16 @@ import (
 )
 
 const (
-	chunkSize = 1024 * 10 // 10KB 每块
+	chunkSize    = 1024 * 10 // 10KB 每块
+	devicebefore = "/product/JPGI20/device/scm/"
 )
 
 var (
 	client   MQTT.Client
 	deviceId string
 	tokenR   MQTT.Token
-	topicR   = "" //"/product/JPGI10/device/8232CB" + deviceId + "/cmdResult"
+
+	topicR = "" //"/product/JPGI10/device/8232CB" + deviceId + "/cmdResult"
 
 	addr     string
 	filePath string
@@ -41,7 +43,7 @@ func main() {
 	}
 
 	println(deviceId, addr, filePath)
-	topicR = "/product/JPGI10/device/8232CB" + deviceId + "/cmdResult"
+	topicR = devicebefore + deviceId + "/cmdResult"
 
 	// 打开要发送的文件
 	file, err := os.Open(filePath)
@@ -95,7 +97,7 @@ func main() {
 	fmt.Printf("准备发送文件: %s (大小: %d 字节)\n", filePath, fileInfo.Size())
 
 	// 主题名称，包含文件名
-	topic := "/product/JPGI10/device/8232CB" + deviceId + "/byte_start"
+	topic := devicebefore + deviceId + "/byte_start"
 
 	go func() {
 		// 订阅主题
@@ -137,7 +139,7 @@ func main() {
 	}
 
 	// 发送结束标记
-	if token := client.Publish("/product/JPGI10/device/8232CB"+deviceId+"/byte_end", 1,
+	if token := client.Publish(devicebefore+deviceId+"/byte_end", 1,
 		false, []byte("END_OF_FILE")); token.Wait() && token.Error() != nil {
 		fmt.Printf("发送结束标记失败: %v", token.Error())
 	}
